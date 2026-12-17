@@ -1,0 +1,10 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import ts from 'typescript';
+const code=ts.transpileModule(fs.readFileSync('lib/knitware/storage.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext}}).outputText.replace("'./pattern'",JSON.stringify(new URL('../lib/knitware/pattern.ts',import.meta.url).href));
+const {restoreProject,persistProject}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const {createProject}=await import('../lib/knitware/pattern.ts');
+test('browser storage can round trip a project',()=>{let raw=null;const store={getItem:()=>raw,setItem:(_key,value)=>raw=value};const p=createProject();assert.equal(restoreProject(store),null);assert.equal(persistProject(store,p),true);assert.deepEqual(restoreProject(store),p);});
+test('unavailable storage returns save failure without altering the project',()=>{const p=createProject(),before=JSON.stringify(p);assert.equal(persistProject({setItem:()=>{throw new Error('quota or unavailable')}},p),false);assert.equal(JSON.stringify(p),before);});
+test('corrupt saved projects reject cleanly for UI fallback',()=>{assert.throws(()=>restoreProject({getItem:()=>'{'}));assert.throws(()=>restoreProject({getItem:()=>'{"version":2}'}));});
