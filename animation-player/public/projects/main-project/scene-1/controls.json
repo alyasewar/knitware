@@ -1,0 +1,20 @@
+{
+  "controls": [
+    {
+      "sid": "bgColor",
+      "label": "Background color"
+    },
+    {
+      "sid": "yarnColor",
+      "label": "Motif yarn"
+    },
+    {
+      "sid": "groundColor",
+      "label": "Ground yarn"
+    },
+    {
+      "sid": "paperColor",
+      "label": "Punch card paper"
+    }
+  ]
+}
