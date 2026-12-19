@@ -2,6 +2,10 @@
 
 A responsive, local-first textile studio: draw or import a two-color motif, derive a 24-stitch punch design chart, and preview the resulting knitted fabric.
 
+The header is a punch card of the pattern you're working on. Paint a stitch and it gets a hole; press **Knit it** and the holes fill in as the rows are knitted.
+
+![Knitware: a flower motif on the grid, the punch card it makes, and the knitted fabric](docs/screenshot.jpg)
+
 ## Run
 
 ```sh
