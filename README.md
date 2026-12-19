@@ -2,6 +2,8 @@
 
 A responsive, local-first textile studio: draw or import a two-color motif, derive a 24-stitch punch design chart, and preview the resulting knitted fabric.
 
+![Knitware: a flower motif on the grid, the punch card it makes, and the knitted fabric](docs/screenshot.jpg)
+
 ## Run
 
 ```sh
