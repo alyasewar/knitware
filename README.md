@@ -1,7 +1,5 @@
 # Knitware
 
-**Delivery preference: local only.** Run and develop this project locally. Do not publish or push changes to Sites unless the user explicitly requests it. A private Sites source copy was created during the initial setup, but no version was deployed.
-
 A responsive, local-first textile studio: draw or import a two-color motif, derive a 24-stitch punch design chart, and preview the resulting knitted fabric.
 
 ## Run
@@ -32,6 +30,6 @@ npm run build
 - Grid: pointer drag to paint or erase; arrow keys move the keyboard cursor, Space paints, Delete erases.
 - Undo/redo: Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z, or Ctrl+Y. A pointer stroke is one transaction.
 - Patterns: 24 columns, 12–96 rows; original procedural presets; symmetry, flips, inversion, shifts; repeat, alternating mirror, and half-drop.
-- Run the loom: three-second row reveal with pause, resume, and replay. Editing restores the complete live preview. Playback pauses offscreen or when the tab is hidden. Reduced-motion users get static stages.
+- Knit it: three-second row reveal with pause, resume, and replay. Editing restores the complete live preview. Playback pauses offscreen or when the tab is hidden. Reduced-motion users get static stages.
 
 No uploaded images leave the browser. Optional WebMCP tools expose read and validated, undoable project replacement through the same state as the UI.
