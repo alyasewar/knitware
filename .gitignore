@@ -1,3 +1,4 @@
 node_modules/
 web/main.js
 .DS_Store
+web/photo.worker.js
