@@ -4,8 +4,9 @@ import { rgb } from '../src/cloth/chart.ts';
 import { DESIGNS } from '../src/cloth/designs.ts';
 import { fromRows, make } from '../src/cloth/chart.ts';
 import type { Chart } from '../src/cloth/model.ts';
-import { lab } from '../src/colour.ts';
-import { choose, dress, PALETTES } from '../src/palette.ts';
+import { lab, type Lab } from '../src/colour.ts';
+import { harmony, melts, shapeOf } from '../src/harmony.ts';
+import { choose, PALETTES } from '../src/palette.ts';
 import type { Corners, Pixels } from '../src/photo.ts';
 import { tileOf, type Knitted } from '../src/knitted.ts';
 import { reader } from '../src/reader.ts';
@@ -37,11 +38,23 @@ test('any other picture keeps its shapes and its number of colours', () => {
   const inside = a.chart.cells.filter((v) => v === 1).length / a.chart.cells.length; assert.ok(Math.abs(inside - (Math.PI * 90 ** 2) / 300 ** 2) < 0.03);
   const b = reader(p)({ corners: all(p), across: 20 }); assert.equal(b.chart.w, 20);
 });
-test('the palettes are whole, and a dressed motif keeps light yarn light', () => {
+test('palettes suit the motif: clear, whole, and no two alike beside each other', () => {
   assert.equal(COMBINATIONS.length, 348); assert.equal(COLOURS.length, 159); assert.ok(COMBINATIONS.every((c) => c.length >= 2 && c.length <= 4 && c.every((n) => COLOURS[n])));
-  const light = (h: string): number => { const [r = 0, g = 0, b = 0] = rgb(h); return lab(r, g, b)[0]; }; for (const n of [2, 3, 4]) assert.ok(choose(n, 'All').length > 60);
-  for (const p of PALETTES.filter((q) => q.colours.length === 2)) { const [a = '', b = ''] = dress(cross, p.colours).palette; assert.ok(light(a) >= light(b), `${p.number}`); }
-  const d = DESIGNS[0]; assert.ok(d); const c = fromRows(d.rows.split(' '), d.palette), kept = dress(c, ['#112233', '#eeeeee', '#cc4422'], 0, 1); assert.equal(kept.palette[1], c.palette[1]); assert.equal(kept.palette.length, c.palette.length);
+  const seen = (h: string): Lab => { const [r = 0, g = 0, b = 0] = rgb(h); return lab(r, g, b); };
+  for (const p of PALETTES) assert.ok(p.colours.length > 1 && p.colours.every((h) => /^#[0-9a-f]{6}$/.test(h)), `${p.number}`);
+  for (const d of DESIGNS) {
+    const c = fromRows(d.rows.split(' '), d.palette), shape = shapeOf(c), l = choose(c, 'Best'); assert.ok(l.length > 20, `${d.name} ${l.length}`); assert.equal(new Set(l.map((q) => q.palette.number)).size, l.length); assert.ok(l.every((q) => q.colours.length === c.palette.length));
+    // Palettes in which yarns melt together never come before clear ones.
+    const bad = l.map((q) => melts(q.colours.map(seen), shape)); assert.ok(!bad[0], d.name); assert.equal(bad.indexOf(true) < 0 ? bad.length : bad.indexOf(true), bad.filter((v) => !v).length, d.name);
+    for (const q of choose(c, 'Best', 1)) assert.equal(q.colours[1], c.palette[1]);
+  }
+});
+test('harmony is the published model', () => {
+  const white: Lab = [100, 0, 0], black: Lab = [0, 0, 0];
+  // By hand from the paper's equations, for two greys: only the lightness and the constant part of each term are left.
+  const hue0 = (0.5 + 0.5 * Math.tanh(-2)), grey = (L: number): number => hue0 * (-0.08 - 0.14 * Math.sin((50 * Math.PI) / 180) - 0.07 + ((0.22 * L - 12.8) / 10) * Math.exp(9 - Math.exp(9)));
+  assert.ok(Math.abs(harmony(white, black) - (0.04 + 0.53 * Math.tanh(0.8) + 0.28 + 0.54 * Math.tanh(-0.98) + 0.14 + 0.15 * Math.tanh(18) + grey(100) + grey(0))) < 1e-9);
+  assert.equal(harmony([60, 40, 10], [30, -5, 20]), harmony([30, -5, 20], [60, 40, 10]));
 });
 
 test('one motif on its own is not taken for a repeat, and a real repeat still is', () => {

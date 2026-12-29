@@ -57,7 +57,8 @@ export function openPhoto({ show, done }: Hooks): void {
   function close(c: Chart | null): void { worker?.terminate(); worker = null; ask = answer = null; clearTimeout(wait); open(false); done(c); }
 
   $('photo').onclick = () => file.click(); file.onchange = () => { const f = file.files?.[0]; file.value = ''; if (f) void take(f); };
-  addEventListener('dragover', (e) => e.preventDefault()); addEventListener('drop', (e) => { e.preventDefault(); const f = [...(e.dataTransfer?.files ?? [])].find((q) => q.type.startsWith('image/')); if (f) void take(f); });
+  const over = (on: boolean): void => { document.body.classList.toggle('over', on); };
+  addEventListener('dragover', (e) => { e.preventDefault(); over(true); }); addEventListener('dragleave', (e) => { if (!e.relatedTarget) over(false); }); addEventListener('drop', (e) => { e.preventDefault(); over(false); const f = [...(e.dataTransfer?.files ?? [])].find((q) => q.type.startsWith('image/')); if (f) void take(f); });
   addEventListener('paste', (e) => { const f = [...(e.clipboardData?.files ?? [])].find((q) => q.type.startsWith('image/')); if (f) void take(f); });
   for (const b of $('kinds').querySelectorAll('button')) b.onclick = () => { if (!ask) return; asked = b.dataset['kind'] as Kind; ask = { corners: ask.corners, detail: ask.detail, kind: asked }; for (const o of $('kinds').querySelectorAll('button')) o.setAttribute('aria-pressed', String(o === b)); send(0); };
   $<HTMLInputElement>('detail').oninput = (e) => { if (ask) { ask = { ...ask, detail: Number((e.target as HTMLInputElement).value) }; send(); } };
