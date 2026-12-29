@@ -6,7 +6,7 @@ import type { Chart } from './cloth/model.ts';
 import { piece, type Piece } from './cloth/piece.ts';
 import { withYarn } from './cloth/yarn.ts';
 import { flatten, paint, restore } from './motif.ts';
-import { choose, dress, TYPES, type Type } from './palette.ts';
+import { choose, TYPES, ways, type Dressed, type Type } from './palette.ts';
 import { openPhoto } from './trace.ts';
 
 const $ = <T extends HTMLElement>(id: string): T => { const e = document.getElementById(id); if (!e) throw new Error(`No #${id}`); return e as T; };
@@ -97,23 +97,28 @@ function plus(): HTMLButtonElement { const b = document.createElement('button');
 function minus(): HTMLButtonElement { const b = document.createElement('button'); b.type = 'button'; b.className = 'text'; b.textContent = 'Remove yarn'; b.onclick = () => { const i = colour; colour = 1; keep(dropColour(chart, i)); }; return b; }
 
 const thumb = (name: string, c: Chart, go: () => void): HTMLButtonElement => { const b = document.createElement('button'), pic = document.createElement('canvas'); b.type = 'button'; pic.width = c.w * 4; pic.height = Math.round(c.h * 4 * FLAT); drawFlat(pic, c, false); b.append(pic, name); b.onclick = go; return b; };
-let seed = 7;
-$('motifs').append(
-  ...DESIGNS.map((d) => { const c = fromRows(d.rows.split(' '), d.palette); return thumb(d.name, c, () => keep(c)); }),
-  ...GENERATORS.map((g) => thumb(g, generate(g, 7, 24, 24, ['#efe7d3', '#2b3a55']), () => { seed++; keep(generate(g, seed, 24, 24, chart.palette)); })));
+let seed = 7, sheet = 0;
+const PAGE = 7, more = (next: () => void): HTMLButtonElement => { const b = document.createElement('button'); b.type = 'button'; b.className = 'more'; b.textContent = 'More'; b.onclick = () => { const box = b.parentElement; next(); box?.querySelector<HTMLElement>('.more')?.focus(); }; return b; };
+const MOTIFS: (() => HTMLButtonElement)[] = [
+  ...DESIGNS.map((d) => () => { const c = fromRows(d.rows.split(' '), d.palette); return thumb(d.name, c, () => keep(c)); }),
+  ...GENERATORS.map((g) => () => thumb(g, generate(g, 7, 24, 24, ['#efe7d3', '#2b3a55']), () => { seed++; keep(generate(g, seed, 24, 24, chart.palette)); }))];
+function motifs(): void { sheet %= Math.ceil(MOTIFS.length / PAGE); $('motifs').replaceChildren(...MOTIFS.slice(sheet * PAGE, (sheet + 1) * PAGE).map((m) => m()), more(() => { sheet++; motifs(); })); }
+motifs();
 
-// ---- colours that go together
-let side: 'motifs' | 'colours' = 'motifs', type: Type | 'mine' = 'All', turn = 0, worn: number | null = null, bare: Chart | null = null;
-/** Hovering or walking through the palettes always starts from the motif as it was, so nothing gets lost on the way. */
-function wear(number: number, colours: readonly string[]): void {
-  turn = worn === number ? turn + 1 : 0; if (worn === null || !bare || bare.cells !== chart.cells || bare.palette.length !== chart.palette.length) bare = chart; worn = number;
-  const keepOne = type === 'mine' ? colour : null, next = dress(bare, colours, turn, keepOne); keep(next);
+// ---- colours that go together: a handful at a time, the best for this motif first
+let side: 'motifs' | 'colours' = 'motifs', type: Type | 'mine' = 'Best', turn = 0, page = 0, worn: number | null = null, bare: Chart | null = null, /** What the list was made for. */ madeFor = '', list: Dressed[] = [];
+/** Walking through the palettes always starts from the motif as it was, so nothing gets lost on the way. */
+const plain = (): Chart => (worn !== null && bare?.cells === chart.cells && bare.palette.length === chart.palette.length ? bare : chart), held1 = (): number | null => (type === 'mine' ? colour : null);
+function wear(d: Dressed): void {
+  const from = plain(), number = d.palette.number; turn = worn === number ? turn + 1 : 0; const all = ways(from, d.palette, held1()), next = turn ? all[turn % Math.min(4, all.length)] : d; bare = from; worn = number; if (next) keep({ ...from, palette: next.colours });
 }
 function swatches(): void {
-  const l = choose(chart.palette.length, type === 'mine' ? 'All' : type, type === 'mine' ? (bare?.cells === chart.cells ? bare : chart).palette[colour] ?? null : null), base = bare?.cells === chart.cells && bare.palette.length === chart.palette.length ? bare : chart, box = $('palettes'), was = box.scrollLeft;
-  $('types').replaceChildren(...([...TYPES, 'mine'] as const).map((t) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t === 'mine' ? `With yarn ${colour + 1}` : t; b.setAttribute('aria-pressed', String(t === type)); b.onclick = () => { type = t; swatches(); $('palettes').scrollLeft = 0; }; return b; }));
-  box.replaceChildren(...l.map((p) => { const b = thumb(String(p.number), dress(base, p.colours, p.number === worn ? turn : 0, type === 'mine' ? colour : null), () => wear(p.number, p.colours)); b.title = p.names.join(', '); b.setAttribute('aria-label', `Palette ${p.number}: ${p.names.join(', ')}`); b.setAttribute('aria-pressed', String(p.number === worn)); return b; }));
-  if (!l.length) box.textContent = 'Nothing in the book goes with that yarn. Try another yarn.'; box.scrollLeft = was;
+  const from = plain(), key = [type, held1(), from.palette, from.cells.join('')].join();
+  if (key !== madeFor) { madeFor = key; page = 0; list = choose(from, type === 'mine' ? 'Best' : type, held1()); }
+  const pages = Math.max(1, Math.ceil(list.length / PAGE)); page %= pages;
+  $('types').replaceChildren(...([...TYPES, 'mine'] as const).map((t) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t === 'mine' ? 'With this yarn' : t; if (t === 'mine') { const dot = document.createElement('i'); dot.style.background = from.palette[colour] ?? '#888'; b.append(dot); } b.setAttribute('aria-pressed', String(t === type)); b.onclick = () => { type = t; swatches(); }; return b; }));
+  $('palettes').replaceChildren(...list.slice(page * PAGE, (page + 1) * PAGE).map((d) => { const { number, names } = d.palette, on = number === worn, b = thumb(`No. ${number}`, { ...from, palette: on ? chart.palette : d.colours }, () => wear(d)); b.title = `${names.join(', ')}. Click again to swap the yarns.`; b.setAttribute('aria-label', `Palette ${number}: ${names.join(', ')}`); b.setAttribute('aria-pressed', String(on)); return b; }), ...(pages > 1 ? [more(() => { page++; swatches(); })] : []));
+  if (!list.length) $('palettes').textContent = 'Nothing in the book goes with this yarn. Pick another yarn above.';
 }
 for (const t of ['motifs', 'colours'] as const) $(`tab-${t}`).onclick = () => { side = t; document.body.dataset['side'] = t; for (const o of ['motifs', 'colours']) $(`tab-${o}`).setAttribute('aria-pressed', String(o === t)); if (t === 'colours') swatches(); };
 

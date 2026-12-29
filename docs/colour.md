@@ -38,6 +38,10 @@ The book is flat ink. Yarn has shadows between its stitches, and small shapes mi
 4. **Fluffy yarn softens edges**, so it needs a bigger difference than smooth yarn.
 5. **Screens and scans are not yarn.** Compare the real balls in daylight before buying.
 
+## How Knitware uses this
+
+It tries every way to hand a palette to the yarns, puts the clearest and calmest first, and shows seven at a time that differ from each other. The formula and what it was tested on are in the [methods](methods.md#6-choosing-colours).
+
 ## Credit
 
 The colour values come from [dictionary-of-colour-combinations](https://github.com/mattdesl/dictionary-of-colour-combinations) by Matt DesLauriers and Dain M. Blodorn Kim (MIT). Its numbers were compared with a scan of the book: 327 of the 348 combinations matched their printed plates. The other 21 hold strong blues or greens that the scan could not show.
