@@ -44,7 +44,7 @@ export function openPhoto({ show, done }: Hooks): void {
     stepper('across', 'stitches', 2, k === 'picture' ? MOST : 200, k === 'picture' ? 2 : 1); stepper('up', 'rows', 2, 200); stepper('yarns', 'yarns', 2, 6);
     $('ask-up').hidden = k !== 'chart'; $('ask-detail').hidden = k !== 'picture'; $('ask-once').hidden = !answer?.repeats; $<HTMLInputElement>('once').checked = answer?.repeat ?? true;
   }
-  function open(on: boolean): void { for (const n of ['trace', 'asks']) $(n).hidden = !on; for (const n of ['motif', 'draws', 'photo', 'undo', 'clear']) $(n).hidden = on; document.body.classList.toggle('tracing', on); if (!on) document.body.classList.remove('busy'); }
+  function open(on: boolean): void { for (const n of ['trace', 'asks']) $(n).hidden = !on; for (const n of ['motif', 'draws', 'photo', 'open', 'save']) $(n).hidden = on; document.body.classList.toggle('tracing', on); if (!on) document.body.classList.remove('busy'); }
   function fit(): void { const { clientWidth: w, clientHeight: h } = $('trace'), k = Math.min((w - 28) / size.w, (h - 28) / size.h); if (w) { frame.style.width = `${size.w * k}px`; frame.style.height = `${size.h * k}px`; } }
   async function take(from: Blob): Promise<void> {
     const img = await createImageBitmap(from).catch(() => null); if (!img) { alert('That picture could not be opened.'); return; }
