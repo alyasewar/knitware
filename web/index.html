@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Knitware</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Draw a motif and hold it as knitted fabric.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500;700&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{--yarn:#e6d9bd;--ink:#1d1a1c;margin:0;color:var(--ink);background:#dcd3c4;background:oklch(from var(--yarn) .84 .075 h);font:500 16px/1.4 Gabarito,system-ui,sans-serif;display:grid;grid-template:auto minmax(0,1fr) auto auto/minmax(0,2fr) minmax(0,3fr);gap:0 32px;padding:0 clamp(16px,3vw,44px);transition:background .5s;overflow:hidden}
+button,input{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+header{grid-column:1/-1;display:flex;align-items:center;gap:20px;padding:16px 0}
+h1{margin:0 auto 0 0;font-size:26px;font-weight:700;letter-spacing:-.02em}
+.text{min-height:44px;padding:0 2px;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1.5px}.text:disabled{opacity:.4;cursor:default}
+#save{min-height:46px;padding:0 22px;border-radius:23px;background:var(--ink);color:#fff;font-weight:700}
+#motif{display:grid;place-items:center;min-height:0}
+#grid{display:block;border-radius:10px;cursor:crosshair;touch-action:none;box-shadow:0 1px 0 #fff6 inset,0 14px 30px -12px #0006}
+#cloth{display:block;width:100%;height:100%;min-height:0;cursor:grab;touch-action:none;filter:drop-shadow(0 12px 14px rgb(40 28 34/.3))}#cloth:active{cursor:grabbing}
+.tools{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 22px;min-height:76px;padding:10px 0}
+#yarns{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#yarns label{position:relative;width:46px;height:46px}
+#yarns label button{width:46px;height:46px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #0003}
+#yarns [aria-pressed=true]{box-shadow:0 0 0 3px oklch(from var(--yarn) .84 .075 h),0 0 0 6px var(--ink)}
+#yarns input{position:absolute;right:-6px;bottom:-6px;width:22px;height:22px;padding:0;border:2px solid var(--ink);border-radius:50%;overflow:hidden;cursor:pointer;appearance:none;background:conic-gradient(#e5484d,#f2b632,#46a758,#3b8eea,#8e4ec6,#e5484d)}
+#yarns input::-webkit-color-swatch{opacity:0}
+.check{display:flex;align-items:center;gap:9px;min-height:44px;cursor:pointer}
+.check input{appearance:none;width:42px;height:25px;margin:0;border:2px solid var(--ink);border-radius:13px;position:relative;cursor:pointer}
+.check input::after{content:"";position:absolute;left:3px;top:3px;width:15px;height:15px;border-radius:50%;background:var(--ink);transition:left .15s}
+.check input:checked{background:var(--ink)}.check input:checked::after{left:20px;background:#fff}
+.fuzz{display:flex;align-items:center;gap:12px;min-height:44px}
+#fuzz{width:min(220px,34vw);accent-color:var(--ink);height:30px}
+#motifs{grid-column:1/-1;display:flex;gap:6px;overflow-x:auto;padding:6px 0 16px;scrollbar-width:none}
+#motifs button{flex:0 0 84px;padding:6px;font-size:13px;border-radius:12px;white-space:nowrap}
+#motifs button:hover{background:#0001}
+#motifs canvas{display:block;width:100%;height:56px;object-fit:cover;border-radius:7px;margin-bottom:5px}
+@media(max-width:820px){body{height:auto;min-height:100%;overflow:auto;grid-template:auto 46vh auto minmax(300px,60vh) auto auto/minmax(0,1fr)}#cloth{order:0;grid-row:2}#motif{grid-row:4}.a{grid-row:5}.b{grid-row:3}#motifs{grid-row:6}header{gap:12px}h1{font-size:22px}#save{padding:0 16px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>Knitware</h1><button class="text" id="undo" disabled>Undo</button><button class="text" id="clear">Clear</button><button id="save">Save picture</button></header>
+<div id="motif"><canvas id="grid" tabindex="0" role="img" aria-label="The motif. Draw with the pointer, or move with the arrow keys and press Space."></canvas></div>
+<canvas id="cloth" tabindex="0" role="img" aria-label="The knitted fabric. Drag it to pull it, or drag beside it to turn it over."></canvas>
+<div class="tools a"><div id="yarns" role="group" aria-label="Yarn colours"></div><label class="check" for="mirror"><input type="checkbox" id="mirror">Mirror</label></div>
+<div class="tools b"><label class="fuzz" for="fuzz">Smooth<input type="range" id="fuzz" min="0" max="1" step="0.05" value="0.25" aria-label="How fuzzy the yarn is">Fluffy</label><label class="check" for="repeat"><input type="checkbox" id="repeat">Repeat</label></div>
+<div id="motifs" role="group" aria-label="Ready-made motifs"></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
