@@ -6,13 +6,27 @@ Draw a motif, or read one from a photo, and hold it as knitted fabric.
 
 **[Open it](https://alyasewar.github.io/knitware/)**, or run it yourself with `npm install && npm run dev`.
 
-- **Draw** with up to four yarns, or start from a ready-made motif. **Mirror** draws both halves at once.
+- **Draw** with a brush, fill, lines and boxes in up to six yarns, or start from a ready-made motif. **Mirror** draws both halves at once. Undo goes back 200 steps.
+- **Change its shape:** size, flip, turn, move, or trim the empty edges.
 - **Knit a photo** of knitting, a printed chart or any picture. Drag a box over the part you want.
 - **Choose colours** from Sanzo Wada's 348 combinations. The ones that suit your motif come first, seven at a time.
 - **Pull** the fabric. It folds, then slowly opens. Drag beside it to turn it over.
-- **Change the yarn** from smooth to fluffy, repeat the motif, and save a picture.
+- **Change the yarn** from smooth to fluffy, or repeat the motif.
 
 ![The fabric pulled into folds](docs/pulled.jpg)
+
+## Save
+
+![The Save panel, with a chart of the moth and its row numbers](docs/save.jpg)
+
+| You get | For |
+| --- | --- |
+| **Fabric picture** (PNG) | Sharing. As it lies or flat, on a colour, white or nothing, in two sizes |
+| **Chart** (PNG) | Knitting from. Numbered squares, a line every ten, and letters for black and white printers |
+| **Written pattern** (text) | Knitting without a chart. Every row in words, stitches per yarn, and a warning about long loose strands |
+| **Motif file** (JSON) | Going on later. Bring it back with **Open** |
+
+Charts and written patterns can be for flat knitting or in the round, and both print together, or as a PDF.
 
 ## Photo to pattern
 
@@ -44,7 +58,7 @@ Knitware builds on research in computer graphics, image analysis and colour scie
 
 **What the tests found.** Reading back its own rendered fabric, it got 99.95% of 7,574 stitches right on seven of eight motifs. The eighth was mistaken for a repeat, and real photos are harder. The harmony model could not tell Wada's pairings from random ones, so contrast does most of the ranking.
 
-Your motifs and photos stay in your browser. `npm test` checks the types, drawing, saving, photo reading and palettes, and that every built-in motif can be knitted.
+Your motifs and photos stay in your browser. `npm test` checks the types, every drawing tool, that each written row adds up to the right number of stitches, photo reading and palettes, and that every built-in motif can be knitted.
 
 ## Credits
 
