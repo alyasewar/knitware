@@ -88,7 +88,7 @@ The weights were chosen by hand. The best seven would often be near copies of ea
 | Yarn | Motifs with the right grid | Stitches compared | Correct |
 | --- | --- | --- | --- |
 | Normal (0.35) | 7 of 8 | 7,574 | 99.95% |
-| Very fluffy (0.9) | 7 of 8 | 7,736 | 89.87% |
+| Very fluffy (0.9) | 7 of 8 | 7,708 | 89.83% |
 
 *Rats*, which is two facing animals, was taken for a repeat and halved both times. The app's *One repeat* switch turns that off. In the fluffy test most errors came from *Hornet*, where two of its four yarns were merged. The ghost's pink cheeks, a handful of stitches, were lost in both. These are clean renders, which are much easier than real photographs, so the numbers are an upper limit.
 

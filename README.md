@@ -8,7 +8,7 @@ Draw a motif, or read one from a photo, and hold it as knitted fabric.
 
 - **Draw** with a brush, fill, lines and boxes in up to six yarns, or start from a ready-made motif. **Mirror** draws both halves at once. Undo goes back 200 steps.
 - **Change its shape:** size, flip, turn, move, or trim the empty edges.
-- **Knit a photo** of knitting, a printed chart or any picture. Drag a box over the part you want.
+- **Knit a photo** of knitting, a printed chart or any picture. Drag a box over the part you want, and pull its corners to adjust it. For a photo taken at an angle, tick **Move corners freely**.
 - **Choose colours** from Sanzo Wada's 348 combinations. The ones that suit your motif come first, seven at a time.
 - **Pull** the fabric. It folds, then slowly opens. Drag beside it to turn it over.
 - **Change the yarn** from smooth to fluffy, or repeat the motif.
