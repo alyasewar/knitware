@@ -21,12 +21,14 @@ vec4 get(int i) { vec4 p = texelFetch(spine, ivec2(i % ${WIDE}, i / ${WIDE}), 0)
 vec4 place(vec3 p) { return vec4((p.xy - frame.xy) * frame.zw, -p.z * deep, 1.); }`;
 /** First pass: which way every bit of yarn faces, how high it lies, and its colour. */
 const YARN_V = `#version 300 es
-precision highp float; ${POINT} out vec3 side, along; out vec2 skin; out vec4 dye; out float high, slim;
+precision highp float; ${POINT} out vec3 side, along; out vec2 skin; out vec4 dye; out float high, slim; ${NOISE}
 void main() {
   int k = gl_VertexID / 2, i = int(loop.x) + k; float s = float(gl_VertexID % 2) * 2. - 1.; vec4 p = get(i), a = k == 0 && (int(loop.y) & 1) > 0 ? p : get(i - 1), b = k == steps && (int(loop.y) & 2) > 0 ? p : get(i + 1);
   along = normalize(b.xyz - a.xyz); side = normalize(vec3(along.y, -along.x, 0.)); high = p.z; skin = vec2(s, p.w); dye = ink;
   // Pinched yarn gets thinner, just where one loop slips behind the next.
-  float t = (abs(fract(float(k * 2) / float(steps)) - .5) * 2. - .5) / .2; slim = (int(loop.y) & 4) > 0 ? 1. : 1. - .42 * exp(-t * t); gl_Position = place(p.xyz + side * s * radius * slim);
+  float t = (abs(fract(float(k * 2) / float(steps)) - .5) * 2. - .5) / .2; slim = (int(loop.y) & 4) > 0 ? 1. : 1. - .36 * exp(-t * t);
+  // Spun yarn is thick in one place and thin in the next.
+  slim *= .88 + .26 * noise(vec2(p.w * 1.7, 4.)) ; gl_Position = place(p.xyz + side * s * radius * slim);
 }`;
 const YARN_F = `#version 300 es
 precision highp float; in vec3 side, along; in vec2 skin; in vec4 dye; in float high, slim; uniform float radius, plies, fuzz, pixel, deep; uniform int dyed; layout(location = 0) out vec4 where; layout(location = 1) out vec4 colour; ${NOISE}
@@ -40,7 +42,7 @@ vec3 tone(vec3 c, float ply, vec2 fibre, float at) {
   return c;
 }
 void main() {
-  float u = skin.x, turn = skin.y * 3.3, best = -9., ply = 0., mid = 0., rp = 1., rho = 0.;
+  float u = skin.x, turn = skin.y * 2.7 + 2.4 * noise(vec2(skin.y * .8, 7.)), best = -9., ply = 0., mid = 0., rp = 1., rho = 0.;
   if (plies > 1.5) { rp = plies < 2.5 ? .56 : plies < 3.5 ? .5 : .45; rho = 1. - rp; }
   for (float k = 0.; k < plies; k++) { float t = turn + 6.2831853 * k / plies, a = (u - rho * cos(t)) / rp; if (abs(a) < 1.) { float h = rho * sin(t) + rp * sqrt(1. - a * a); if (h > best) { best = h; ply = k; mid = t; } } }
   if (best < -8.) discard;
@@ -48,10 +50,14 @@ void main() {
   float ragged = noise(vec2(skin.y * 26. + u * 9., u * 3.)) * .6 + noise(vec2(skin.y * 70. - u * 22., u * 5.)) * .4; if (abs(u) > 1. - fuzz * .62 * ragged) discard;
   float a = (u - rho * cos(mid)) / rp, b = sqrt(max(0., 1. - a * a)), slope = plies > 1.5 ? 3.3 * radius * rho * (-sin(mid) * a + cos(mid) * b) : 0., ang = asin(a);
   // Fibres run round each ply the other way from the plies themselves. Far away they melt into one tone.
-  float seen = clamp(1.6 - pixel * 34., 0., 1.); vec2 f = vec2(ang * 5.5 * rp + skin.y * (plies > 1.5 ? 3.4 : 6.) + ply * 17., skin.y * 2.2 + ply * 5.); float n = noise(f * vec2(2.6, 1.)), m = noise(f * vec2(6.5, 1.7) + 9.), lift = noise((f + vec2(.12, 0.)) * vec2(2.6, 1.)) - n, fine = noise((f + vec2(.05, 0.)) * vec2(6.5, 1.7) + 9.) - m;
-  float tilt = (lift * 1.15 + fine * .6) * seen * (1. + fuzz); vec3 up = cross(side, along); if (up.z < 0.) up = -up; vec3 N = normalize(side * (a + tilt) + up * b - along * slope);
+  float seen = clamp(1.6 - pixel * 26., 0., 1.); vec2 f = vec2(ang * 7.5 * rp + skin.y * (plies > 1.5 ? 2.2 : 5.) + ply * 17. + 1.5 * noise(vec2(skin.y * 2.3, ply * 9.)), skin.y * 8. + ply * 5.); float n = noise(f * vec2(2.6, 1.)), m = noise(f * vec2(6.5, 1.7) + 9.), lift = noise((f + vec2(.12, 0.)) * vec2(2.6, 1.)) - n, fine = noise((f + vec2(.05, 0.)) * vec2(6.5, 1.7) + 9.) - m;
+  float tilt = (lift * 1.1 + fine * .9) * seen * (1. + fuzz); vec3 up = cross(side, along); if (up.z < 0.) up = -up; vec3 N = normalize(side * (mix(u, a, .5) + tilt) + up * mix(sqrt(max(0., 1. - u * u)), b, .5) - along * slope * .4);
   float groove = plies > 1.5 ? smoothstep(-.1, .75, best) * mix(.6, 1., smoothstep(0., .55, b)) : mix(.8, 1., b);
-  where = vec4(N, high + best * radius * slim); colour = vec4(tone(dye.rgb, ply, f, skin.y) * mix(1., .8 + .4 * n * .6 + .4 * m * .4, seen), mix(groove, 1., fuzz * .3)); gl_FragDepth = .5 - where.w * deep * .5;
+  where = vec4(N, high + best * radius * slim); 
+  // Every fibre took the dye a little differently, and so did every length of yarn. This is most of what makes it wool and not plastic.
+  float own = noise(vec2(skin.y * .9, 11.)) - .5, batch = hash(vec2(dye.a, 3.7)) - .5, strand = noise(vec2(ang * 15. * rp + skin.y * 3. + ply * 31., skin.y * 5.)); vec3 wool = tone(dye.rgb, ply, f, skin.y); float grey = dot(wool, vec3(.3, .59, .11));
+  wool *= 1. + .11 * own + .07 * batch; wool = mix(wool, vec3(grey) * .5 + wool * .5 + .09, .34 * smoothstep(.62, .95, strand) * seen); wool *= mix(1., .86 + .16 * n + .16 * m, seen);
+  colour = vec4(clamp(wool, 0., 1.), mix(groove, 1., .38 + fuzz * .35)); gl_FragDepth = .5 - where.w * deep * .5;
 }`;
 /** Second pass: light. Yarn in front throws a shadow, and light gets lost between the loops. */
 const FULL_V = `#version 300 es
@@ -60,16 +66,20 @@ const LIGHT_F = `#version 300 es
 precision highp float; in vec2 uv_; uniform sampler2D where, colour; uniform vec2 unit, share; uniform float fuzz, pixel, radius, round_; uniform vec4 back; out vec4 o; ${NOISE}
 float high(vec2 at, float level, float me) { float h = textureLod(where, at, level).w; return h < -1.9 ? me : h; }
 void main() {
-  vec2 uv = uv_ * share; vec4 w = textureLod(where, uv, 0.), c = textureLod(colour, uv, 0.); bool bare = w.w < -1.9; 
+  vec2 uv = uv_ * share;
+  // Wool has no outline: near an edge you see a little of what is beside it, fibre by fibre.
+  { vec2 q = uv / unit * 30.; float soft = clamp(1.4 - pixel * 22., 0., 1.) * (.012 + .055 * fuzz); uv += (vec2(noise(q), noise(q + 57.)) + .6 * vec2(noise(q * 2.3 + 9.), noise(q * 2.3 + 31.)) - .8) * soft * unit; uv = clamp(uv, vec2(0.), share - 1.5 / vec2(textureSize(where, 0))); }
+  vec4 w = textureLod(where, uv, 0.), c = textureLod(colour, uv, 0.); bool bare = w.w < -1.9; 
   // A pinhole with yarn all round it is dark, like real cloth; a lace hole stays open.
   if (bare && back.a <= 0.) { float ring = 0.; vec3 near = vec3(0.); for (int i = 0; i < 12; i++) { vec2 at = uv + vec2(cos(float(i) * .5236), sin(float(i) * .5236)) * (i % 2 == 0 ? .17 : .25) * unit; if (all(lessThan(at, share)) && textureLod(where, at, 0.).w > -1.9) { ring += 1. / 12.; near += textureLod(colour, at, 0.).rgb / 12.; } } o = vec4(near * .5, 1.) * smoothstep(.62 - .14 * fuzz, .9 - .2 * fuzz, ring); return; }
   if (bare) { w = vec4(0., 0., 1., -radius * 2.6); c = vec4(back.rgb, 1.); }
   float spin = hash(gl_FragCoord.xy) * 6.28, lost = 0., sum = 0.;
   for (int i = 0; i < 18; i++) { float q = (float(i) + .5) / 18., d = mix(.05, .62, q * q); vec2 at = uv + vec2(cos(spin + float(i) * 2.4), sin(spin + float(i) * 2.4)) * d * unit; float h = max(textureLod(where, at, clamp(log2(d / pixel) - 2.5, 0., 5.)).w, w.w - 1.); lost += clamp((h - w.w) / (d + .06) - .12, 0., 1.4); sum += 1.; }
-  float open = exp(-(round_ > 0. ? .42 : .55) * lost / sum); vec3 L = normalize(vec3(-.5, .72, .78)); float dark = 0.;
+  float open = exp(-(round_ > 0. ? .42 : .55) * lost / sum); vec3 L = normalize(vec3(-.5, .72, .95)); float dark = 0.;
   for (int i = 1; i <= 12; i++) { float d = (float(i) - .5 + (hash(gl_FragCoord.yx + 7.) - .5)) * .055; float h = textureLod(where, uv + normalize(L.xy) * d * unit, 0.).w - (w.w + d * L.z / length(L.xy) + .015); dark = max(dark, smoothstep(0., .1, h)); }
-  float d = clamp((dot(w.xyz, L) + .3 + fuzz * .25) / (1.3 + fuzz * .25), 0., 1.) * (1. - dark * mix(.4, .3, fuzz)), sky = .55 + .45 * w.y * .5 + .2 * w.z, edge = pow(1. - clamp(w.z, 0., 1.), 2.);
-  float far = smoothstep(.03, .12, pixel), g = mix((.5 * sky + .74 * d) * open * mix(c.a, 1., .5), .84, far * .42); vec3 dye = c.rgb; float solid = round_ > 0. ? 1. : 0.; g = mix(g, .2 + .84 * g, solid); vec3 lit = pow(max(dye, .012), vec3(1. + mix(.24, .4, solid) * (1. - clamp(g, 0., 1.)))) * g * 1.24;
+  // Light goes into wool and comes out beside, so it wraps far round and shadows stay soft.
+  float d = clamp((dot(w.xyz, L) + .5 + fuzz * .3) / (1.5 + fuzz * .3), 0., 1.) * (1. - dark * mix(.42, .3, fuzz)), sky = .55 + .45 * w.y * .5 + .2 * w.z, edge = pow(1. - clamp(w.z, 0., 1.), 2.);
+  float far = smoothstep(.03, .12, pixel), g = mix((.5 * sky + .74 * d) * open * mix(c.a, 1., .5), .84, far * .42); vec3 dye = c.rgb; float solid = round_ > 0. ? 1. : 0.; g = mix(g, .2 + .84 * g, solid); vec3 lit = pow(max(dye, .012), vec3(1. + mix(.24, .4, solid) * (1. - clamp(g, 0., 1.)))) * g * 1.1;
   // A thing with a shape has big shadows too: how the whole cloth is turned to the window, and what lies over it.
   if (round_ > 0.) {
     vec2 n = vec2(0.); float over = 0., m = 0.; for (int i = 0; i < 24; i++) { float q = (float(i) + .5) / 24., d = mix(.8, round_, q); vec2 way = vec2(cos(spin + float(i) * 2.4), sin(spin + float(i) * 2.4)); float h = textureLod(where, uv + way * d * unit, 3.).w; bool none = h < -1.; float e = none ? -1.2 : clamp(h - w.w, -4., 4.); n -= way * e / d; over += none ? 0. : clamp((h - w.w - .35) / d, 0., 1.2); m += 1.; }
@@ -77,9 +87,9 @@ void main() {
     lit *= mix(.86, 1.12, clamp(dot(N, normalize(vec3(-.5, .72, .9))) * 1.12, 0., 1.)) * exp(-.5 * over / m) * (1. - .14 * thrown);
   }
   // Fuzz catches light at the edges; smooth yarn shines instead.
-  lit += mix(dye, vec3(1.), .12) * edge * (.03 + .3 * fuzz) * open * (1. - .5 * dark); lit += pow(clamp(dot(w.xyz, normalize(L + vec3(0., 0., 1.))), 0., 1.), 22.) * (1. - dark) * open * .1 * (1. - smoothstep(0., .35, fuzz));
+  lit += mix(dye, vec3(1.), .12) * edge * (.03 + .3 * fuzz) * open * (1. - .5 * dark); lit += pow(clamp(dot(w.xyz, normalize(L + vec3(0., 0., 1.))), 0., 1.), 22.) * (1. - dark) * open * .07 * (1. - smoothstep(0., .2, fuzz));
   // Too much light keeps its colour and does not turn white.
-  o = vec4(lit / max(1., max(lit.r, max(lit.g, lit.b))), 1.);
+  float top = max(lit.r, max(lit.g, lit.b)), held = top > .78 ? .78 + .2 * (1. - exp(-(top - .78) / .2)) : top; o = vec4(lit * held / max(top, .001), 1.);
 }`;
 /** Third pass: loose hairs. A hair thinner than a pixel is drawn one pixel wide and fainter. */
 const HAIR_V = `#version 300 es
@@ -87,10 +97,11 @@ precision highp float; ${POINT} uniform float fuzz, pixel, faint; out vec4 tint;
 void main() {
   float id = float(gl_InstanceID), r1 = hash(vec2(id, 1.7)), r2 = hash(vec2(id, 5.1)), r3 = hash(vec2(id, 9.4)), r4 = hash(vec2(id, 13.2)), r5 = hash(vec2(id, 21.9)); int i = int(loop.x) + int(r1 * float(steps - 1)); vec4 p = get(i), q = get(i + 1);
   vec3 T = normalize(q.xyz - p.xyz), S = normalize(vec3(T.y, -T.x, 0.)), U = cross(S, T); if (U.z < 0.) U = -U; float a = mix(-.35, 3.5, r2); vec3 N = S * cos(a) + U * sin(a); if (r4 > .5) T = -T;
-  float size = mix(.07, .5, fuzz) * mix(.3, 1., r3 * r3) * (r5 > .9 ? 2.4 : 1.), t = float(gl_VertexID / 2) / 7., s = float(gl_VertexID % 2) * 2. - 1., bend = (fract(r5 * 17.) - .5) * mix(5., 9., fuzz);
-  vec3 base = mix(p.xyz, q.xyz, r4) + N * radius * .8, C = cross(N, T); vec3 go = N * (.5 + .4 * r1) + T * .8, at = base + go * size * t + C * size * sin(t * bend) * .55 - N * size * t * t * .45 * r2, d = go + C * cos(t * bend) * bend * .55 - N * 2. * t * .45 * r2;
+  // Most fibres lie along the yarn and only soften it. A few stand off.
+  float lies = step(r5, .62), size = mix(.12, .5, fuzz) * mix(.35, 1., r3 * r3) * (r5 > .93 ? 2.2 : 1.), t = float(gl_VertexID / 2) / 7., s = float(gl_VertexID % 2) * 2. - 1., bend = (fract(r5 * 17.) - .5) * mix(9., 11., fuzz);
+  vec3 base = mix(p.xyz, q.xyz, r4) + N * radius * .8, C = cross(N, T); vec3 go = mix(N * (.5 + .4 * r1) + T * .8, N * (.1 + .16 * r1) + T, lies), at = base + go * size * t + C * size * sin(t * bend) * .55 - N * size * t * t * .45 * r2, d = go + C * cos(t * bend) * bend * .55 - N * 2. * t * .45 * r2;
   float thick = mix(.0055, .0085, fuzz), wide = max(thick, pixel * .62); vec2 across = normalize(vec2(d.y, -d.x) + 1e-5); gl_Position = place(at + vec3(across * s * wide, .02));
-  float g = (.78 + .3 * clamp(N.y * .5 + N.z * .5 - N.x * .3, -.6, 1.)) * mix(.8, 1.15, t) * (.88 + .26 * r3); tint = vec4(mix(ink.rgb, vec3(1.), .08 + .06 * fuzz) * g, faint * min(1., thick / wide * 1.3) * (1. - t * .85));
+  float g = (.78 + .3 * clamp(N.y * .5 + N.z * .5 - N.x * .3, -.6, 1.)) * mix(.8, 1.15, t) * (.88 + .26 * r3); float pale = fract(r4 * 31.); tint = vec4(mix(ink.rgb, vec3(1.), .06 + .24 * pale * pale) * g * mix(.86, 1.06, fract(r2 * 23.)), faint * min(1., thick / wide * 1.3) * (1. - t * .85));
 }`;
 const HAIR_F = `#version 300 es
 precision mediump float; in vec4 tint; out vec4 o; void main() { o = vec4(tint.rgb * tint.a, tint.a); }`;
@@ -144,7 +155,7 @@ function load(k: Kit, { strands, colours }: Scene): void {
 function softly({ g, net }: Kit, s: Scene): void {
   if (!s.net) return; g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, net); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA32F, s.net.nx, s.net.ny * 2, 0, g.RGBA, g.FLOAT, s.net.data); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.NEAREST); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.NEAREST);
 }
-const MOST_PIXELS = 9e6, MOST_HAIRS = 380000;
+const MOST_PIXELS = 9e6, MOST_HAIRS = 520000;
 /** Draws the scene and copies it onto the target. Says no when this browser cannot. */
 export function spin(target: HTMLCanvasElement, s: Scene): boolean {
   const k = tools(), x = target.getContext('2d'); if (!k || !x) return false; const { g } = k, { strands: { loops, steps } } = s, want = s.quick ? 1 : s.stitch < 9 ? 4 : 2, { turn, lift, deep } = s.shape ?? { turn: [1, 0, 0, 0, 1, 0, 0, 0, 1], lift: 0, deep: 0 }, sink = deep ? 0.95 / (deep + 1) : 0.25; let over = want; while (over > 1 && s.w * s.h * over * over > MOST_PIXELS) over /= 2;
@@ -159,7 +170,7 @@ export function spin(target: HTMLCanvasElement, s: Scene): boolean {
     placed(u); g.uniform1i(u('spine'), 0); g.uniform1i(u('steps'), steps); g.uniform4fv(u('frame'), view); g.uniform1f(u('radius'), s.radius); g.uniform1f(u('plies'), s.spun.plies); g.uniform1f(u('fuzz'), fuzz); g.uniform1f(u('pixel'), 1 / stitch); g.uniform1i(u('dyed'), DYES.indexOf(s.spun.dyed ?? 'plain')); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, (steps + 1) * 2, loops.length); }
   { const u = k.use('light'); triOn(); g.bindFramebuffer(g.FRAMEBUFFER, k.flat); g.disable(g.DEPTH_TEST); g.depthMask(false); first(1); g.bindTexture(g.TEXTURE_2D, where ?? null); g.generateMipmap(g.TEXTURE_2D); first(2); g.bindTexture(g.TEXTURE_2D, colour ?? null); g.generateMipmap(g.TEXTURE_2D);
     g.uniform1i(u('where'), 1); g.uniform1i(u('colour'), 2); g.uniform2f(u('unit'), stitch / W, stitch / H); g.uniform2fv(u('share'), share); g.uniform1f(u('fuzz'), fuzz); g.uniform1f(u('pixel'), 1 / stitch); g.uniform1f(u('radius'), s.radius); g.uniform1f(u('round_'), deep ? Math.min(7, 2 + deep * 0.6) : 0); g.uniform4fv(u('back'), s.back ? [...rgb(s.back).map((v) => v / 255), 1] : [0, 0, 0, 0]); g.drawArrays(g.TRIANGLES, 0, 3); }
-  if (fuzz > 0.02) { const u = k.use('hair'), wish = 20 + fuzz * 760, each_ = Math.max(1, Math.min(wish, Math.floor(MOST_HAIRS / loops.length))) | 0; yarnOn(each_); g.enable(g.DEPTH_TEST); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); placed(u); g.uniform1i(u('spine'), 0); g.uniform1i(u('steps'), steps); g.uniform4fv(u('frame'), view); g.uniform1f(u('radius'), s.radius); g.uniform1f(u('fuzz'), fuzz); g.uniform1f(u('pixel'), 1 / stitch); g.uniform1f(u('faint'), Math.min(1, (0.24 + fuzz * 0.2) * Math.min(3, wish / each_))); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 16, each_ * loops.length); g.disable(g.BLEND); }
+  if (fuzz > 0.02) { const u = k.use('hair'), wish = 60 + fuzz * 1300, each_ = Math.max(1, Math.min(wish, Math.floor(MOST_HAIRS / loops.length))) | 0; yarnOn(each_); g.enable(g.DEPTH_TEST); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); placed(u); g.uniform1i(u('spine'), 0); g.uniform1i(u('steps'), steps); g.uniform4fv(u('frame'), view); g.uniform1f(u('radius'), s.radius); g.uniform1f(u('fuzz'), fuzz); g.uniform1f(u('pixel'), 1 / stitch); g.uniform1f(u('faint'), Math.min(1, (0.4 + fuzz * 0.16) * Math.min(3, wish / each_))); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 16, each_ * loops.length); g.disable(g.BLEND); }
   { const u = k.use('shrink'); triOn(); if (k.canvas.width < s.w || k.canvas.height < s.h) { k.canvas.width = Math.max(k.canvas.width, s.w); k.canvas.height = Math.max(k.canvas.height, s.h); } g.bindFramebuffer(g.FRAMEBUFFER, null); g.disable(g.DEPTH_TEST); g.viewport(0, 0, s.w, s.h); g.scissor(0, 0, s.w, s.h); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); first(1); g.bindTexture(g.TEXTURE_2D, out ?? null); g.generateMipmap(g.TEXTURE_2D); g.uniform1i(u('colour'), 1); g.uniform1f(u('level'), Math.log2(over)); g.uniform2fv(u('share'), share); g.drawArrays(g.TRIANGLES, 0, 3); }
   for (const n of [0, 1]) g.vertexAttribDivisor(n, 0); g.disable(g.SCISSOR_TEST); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, target.width, target.height); x.drawImage(k.canvas, 0, k.canvas.height - s.h, s.w, s.h, 0, 0, s.w, s.h); return true;
 }

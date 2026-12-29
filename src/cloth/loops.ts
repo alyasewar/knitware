@@ -127,12 +127,12 @@ function shiftOf({ w, h, at, rise, loose }: Cloth): (x: number, y: number, n: 0 
 /** Where every point of one loop goes. `me` makes it a little different from the others. */
 function bend(c: Cloth, cell: number, y: number, r: number, me: number): (p: (typeof SHAPE)[number]) => [dx: number, dy: number, z: number, own: number] {
   const mine = c.faces[cell] ?? 1, next = c.up[cell], yours = next?.face ?? mine, own = c.parents[cell] ?? [], under = own.length === 1 ? own[0]?.layer ?? 0 : 0, over = next?.layer ?? 0, open = own.length === 0 && y > 0, tall = c.rise / 2 + 0.235;
-  const lean = next ? next.c - (cell % c.w) : 0, swing = Math.abs(lean) > c.w / 2 ? lean - Math.sign(lean) * c.w : lean, a = odd(me + 1) * 0.07, b = odd(me + 2) * 0.08, d = odd(me + 3) * 0.028;
+  const lean = next ? next.c - (cell % c.w) : 0, swing = Math.abs(lean) > c.w / 2 ? lean - Math.sign(lean) * c.w : lean, a = odd(me + 1) * 0.1, b = odd(me + 2) * 0.13, d = odd(me + 3) * 0.05, slant = odd(me + 4) * 0.075, plump = 1 + odd(me + 5) * 0.12;
   const crossed = c.signs[cell] === TWISTED;
   return (p) => {
     // Knitted through the back, a stitch makes half a turn just above its foot.
     const turn = crossed ? Math.PI * soft(-0.95, 0.1, p.dy) : 0, upper = soft(0.35, 0.65, p.w), bell = p.w * (1 - p.w) * 4, front = over * soft(0.45, 0.8, p.w) + under * soft(0.03, 0.13, p.near) * (1 - soft(0.35, 0.6, p.w));
-    const own = p.dx * Math.cos(turn) + a * bell;
+    const own = p.dx * Math.cos(turn) * (1 + (plump - 1) * bell) + a * bell + slant * p.dy * bell;
     return [own + swing * p.w * 0.85, (open && p.dy < 0 ? p.dy * 0.25 : p.dy) * tall * (1 + b) + d * bell, r * (p.dz * (mine * (1 - upper) + yours * upper) + 1.25 * front) + p.dx * Math.sin(turn) * 0.8, own];
   };
 }

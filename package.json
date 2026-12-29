@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "esbuild src/main.ts --bundle --format=esm --target=safari16 --outdir=web --servedir=web",
-    "build": "esbuild src/main.ts --bundle --minify --format=esm --target=safari16 --outdir=web",
+    "dev": "esbuild src/main.ts src/photo.worker.ts --bundle --format=esm --target=safari16 --outdir=web --servedir=web",
+    "build": "esbuild src/main.ts src/photo.worker.ts --bundle --minify --format=esm --target=safari16 --outdir=web",
     "test": "tsc --noEmit && node --test test/*.test.ts"
   },
   "devDependencies": {

@@ -1,4 +1,4 @@
-/** Draw a motif on the left, hold it as knitted fabric on the right. That is the whole app. */
+/** Draw a motif on the left, or take it from a photo, and hold it as knitted fabric on the right. That is the whole app. */
 import { cell, dropColour, fromRows, make, tiled } from './cloth/chart.ts';
 import { DESIGNS } from './cloth/designs.ts';
 import { GENERATORS, generate } from './cloth/generators.ts';
@@ -6,6 +6,8 @@ import type { Chart } from './cloth/model.ts';
 import { piece, type Piece } from './cloth/piece.ts';
 import { withYarn } from './cloth/yarn.ts';
 import { flatten, paint, restore } from './motif.ts';
+import { choose, dress, TYPES, type Type } from './palette.ts';
+import { openPhoto } from './trace.ts';
 
 const $ = <T extends HTMLElement>(id: string): T => { const e = document.getElementById(id); if (!e) throw new Error(`No #${id}`); return e as T; };
 const grid = $<HTMLCanvasElement>('grid'), cloth = $<HTMLCanvasElement>('cloth'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -13,8 +15,8 @@ const STORE = 'knitware-motif';
 const first = (): Chart => { const d = DESIGNS.find((q) => q.name === 'Moth') ?? DESIGNS[0]; return d ? fromRows(d.rows.split(' '), d.palette) : make(28, 28, ['#efe7d3', '#2b3a55'], () => 0); };
 const saved = (): string | null => { try { return localStorage.getItem(STORE); } catch { return null; } };
 
-let chart: Chart = restore(saved()) ?? first(), colour = 1, both = false, repeat = false, fuzz = 0.25;
-let undo: Chart[] = [], cursor: [number, number] | null = null;
+let chart: Chart = restore(saved()) ?? first(), colour = 1, both = false, repeat = false, fuzz = 0.35;
+let undo: Chart[] = [], cursor: [number, number] | null = null, /** What a photo gives, before she keeps it. */ shown: Chart | null = null;
 
 // ---- the motif
 /** Stitches are a little wider than they are tall, as they are in the cloth. */
@@ -49,7 +51,7 @@ function tick(): void {
   slow = took > 45 ? slow + 1 : Math.max(0, slow - 1); if (slow > 12 && sharp > 1) { sharp = 1; slow = 0; fitCloth(); }
   wake();
 }
-const asKnitted = (): Chart => { const c = withYarn(chart, { fuzz }); return repeat ? tiled({ ...c, tile: [2, 2] }) : c; };
+const asKnitted = (): Chart => { const c = withYarn(shown ?? chart, { fuzz }); return repeat ? tiled({ ...c, tile: [2, 2] }) : c; };
 function knit(wait = 120): void { clearTimeout(waiting); waiting = window.setTimeout(() => { const start = !made && !calm; made = piece(asKnitted(), start); held = null; then = 0; wake(); }, wait); }
 const spot = (e: PointerEvent): [number, number] => { const b = cloth.getBoundingClientRect(), d = cloth.width / b.width; return [(e.clientX - b.left) * d, (e.clientY - b.top) * d]; };
 cloth.onpointerdown = (e) => { if (!made) return; cloth.setPointerCapture(e.pointerId); held = { x: e.clientX, y: e.clientY, turns: !made.grab(...spot(e)) }; wake(); };
@@ -67,7 +69,7 @@ function keep(next: Chart, old = chart): void { undo = [...undo.slice(-79), old]
 function show(): void {
   if (colour >= chart.palette.length) colour = 1;
   document.body.style.setProperty('--yarn', chart.palette[1] ?? chart.palette[0] ?? '#888888');
-  fitGrid(); yarns(); $<HTMLButtonElement>('undo').disabled = undo.length === 0; knit();
+  fitGrid(); yarns(); if (side === 'colours') swatches(); $<HTMLButtonElement>('undo').disabled = undo.length === 0; knit();
   try { localStorage.setItem(STORE, flatten(chart)); } catch { /* private window */ }
 }
 let stroke: { from: Chart; last: [number, number] } | null = null;
@@ -85,7 +87,7 @@ grid.onfocus = grid.onblur = () => drawFlat(grid, chart, true);
 function yarns(): void {
   $('yarns').replaceChildren(...chart.palette.map((h, i) => {
     const l = document.createElement('label'), pick = document.createElement('input'), b = document.createElement('button');
-    b.type = 'button'; b.style.background = h; b.setAttribute('aria-pressed', String(i === colour)); b.setAttribute('aria-label', `Draw with yarn ${i + 1}`); b.onclick = () => { colour = i; yarns(); };
+    b.type = 'button'; b.style.background = h; b.setAttribute('aria-pressed', String(i === colour)); b.setAttribute('aria-label', `Draw with yarn ${i + 1}`); b.onclick = () => { colour = i; yarns(); if (side === 'colours') swatches(); };
     pick.type = 'color'; pick.value = h; pick.id = `yarn${i}`; pick.setAttribute('aria-label', `Change yarn ${i + 1}`);
     const old = chart; pick.oninput = () => { chart = { ...chart, palette: chart.palette.map((q, k) => (k === i ? pick.value : q)) }; b.style.background = pick.value; drawFlat(grid, chart, true); knit(); }; pick.onchange = () => keep(chart, old);
     l.append(b, pick); return l;
@@ -99,6 +101,27 @@ let seed = 7;
 $('motifs').append(
   ...DESIGNS.map((d) => { const c = fromRows(d.rows.split(' '), d.palette); return thumb(d.name, c, () => keep(c)); }),
   ...GENERATORS.map((g) => thumb(g, generate(g, 7, 24, 24, ['#efe7d3', '#2b3a55']), () => { seed++; keep(generate(g, seed, 24, 24, chart.palette)); })));
+
+// ---- colours that go together
+let side: 'motifs' | 'colours' = 'motifs', type: Type | 'mine' = 'All', turn = 0, worn: number | null = null, bare: Chart | null = null;
+/** Hovering or walking through the palettes always starts from the motif as it was, so nothing gets lost on the way. */
+function wear(number: number, colours: readonly string[]): void {
+  turn = worn === number ? turn + 1 : 0; if (worn === null || !bare || bare.cells !== chart.cells || bare.palette.length !== chart.palette.length) bare = chart; worn = number;
+  const keepOne = type === 'mine' ? colour : null, next = dress(bare, colours, turn, keepOne); keep(next);
+}
+function swatches(): void {
+  const l = choose(chart.palette.length, type === 'mine' ? 'All' : type, type === 'mine' ? (bare?.cells === chart.cells ? bare : chart).palette[colour] ?? null : null), base = bare?.cells === chart.cells && bare.palette.length === chart.palette.length ? bare : chart, box = $('palettes'), was = box.scrollLeft;
+  $('types').replaceChildren(...([...TYPES, 'mine'] as const).map((t) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t === 'mine' ? `With yarn ${colour + 1}` : t; b.setAttribute('aria-pressed', String(t === type)); b.onclick = () => { type = t; swatches(); $('palettes').scrollLeft = 0; }; return b; }));
+  box.replaceChildren(...l.map((p) => { const b = thumb(String(p.number), dress(base, p.colours, p.number === worn ? turn : 0, type === 'mine' ? colour : null), () => wear(p.number, p.colours)); b.title = p.names.join(', '); b.setAttribute('aria-label', `Palette ${p.number}: ${p.names.join(', ')}`); b.setAttribute('aria-pressed', String(p.number === worn)); return b; }));
+  if (!l.length) box.textContent = 'Nothing in the book goes with that yarn. Try another yarn.'; box.scrollLeft = was;
+}
+for (const t of ['motifs', 'colours'] as const) $(`tab-${t}`).onclick = () => { side = t; document.body.dataset['side'] = t; for (const o of ['motifs', 'colours']) $(`tab-${o}`).setAttribute('aria-pressed', String(o === t)); if (t === 'colours') swatches(); };
+
+// ---- from a photo
+openPhoto({
+  show: (c, repeats) => { shown = c; if (repeats !== repeat) { repeat = repeats; $<HTMLInputElement>('repeat').checked = repeats; } document.body.style.setProperty('--yarn', c.palette[1] ?? '#888888'); knit(0); },
+  done: (c) => { shown = null; worn = null; if (c) keep(c); else show(); },
+});
 $('undo').onclick = () => { const last = undo.pop(); if (last) { chart = last; show(); } };
 $('clear').onclick = () => keep({ ...chart, cells: chart.cells.map(() => 0) });
 $<HTMLInputElement>('mirror').onchange = (e) => { both = (e.target as HTMLInputElement).checked; };
