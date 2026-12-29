@@ -34,7 +34,7 @@ The fabric hangs on a net of up to about 1,500 points, simulated with *position 
 1. Every point keeps 90% of its velocity (Verlet integration) and is drawn gently towards its rest place.
 2. Ten passes move pairs of points towards their rest distance. For points $a$ and $b$ with rest length $r$ and stiffness $k$:
 
-$$\Delta \mathbf{x}_a = -\Delta \mathbf{x}_b = \frac{k}{2}\,\frac{\lVert \mathbf{x}_b-\mathbf{x}_a\rVert - r}{\lVert \mathbf{x}_b-\mathbf{x}_a\rVert}\,(\mathbf{x}_b-\mathbf{x}_a)$$
+$$\Delta \mathbf{x}_a = -\Delta \mathbf{x}_b = \frac{k}{2} \frac{\lVert \mathbf{x}_b-\mathbf{x}_a\rVert - r}{\lVert \mathbf{x}_b-\mathbf{x}_a\rVert}(\mathbf{x}_b-\mathbf{x}_a)$$
 
 3. The result is damped, so folds open slowly.
 
@@ -71,7 +71,7 @@ Two published systems recover knitting from images. Trunz and others [10] detect
 
 Palettes come from Sanzo Wada's 348 combinations (1933–34), described in the [colour notes](colour.md). A good palette can still ruin a motif if its colours land on the wrong yarns, so each palette is tried in every order, up to 24 for four yarns, and scored for the motif at hand:
 
-$$\text{score} = \underbrace{\sum_{i<j} w_{ij}\,H(c_i,c_j)}_{\text{harmony}} + \underbrace{\sum_{i<j} w_{ij}\min\!\left(1,\tfrac{|\Delta L^*_{ij}|}{30}\right) + 0.8\,m}_{\text{legibility}} + \underbrace{0.35\,\tau}_{\text{light stays light}} - \underbrace{0.02\max(0,\bar C - 24)}_{\text{calm}}$$
+$$\text{score} = \underbrace{\sum_{i \lt j} w_{ij}H(c_i,c_j)}_{\text{harmony}} + \underbrace{\sum_{i \lt j} w_{ij}\min\left(1,\tfrac{|\Delta L^*_{ij}|}{30}\right) + 0.8 m}_{\text{legibility}} + \underbrace{0.35 \tau}_{\text{light stays light}} - \underbrace{0.02\max(0,\bar C - 24)}_{\text{calm}}$$
 
 - $w_{ij}$ is the share of the motif's borders that lies between yarns $i$ and $j$. Colours that never touch need not match.
 - $H$ is Ou and Luo's harmony model for two colours [15], fitted to people's judgements of 1,431 pairs.
